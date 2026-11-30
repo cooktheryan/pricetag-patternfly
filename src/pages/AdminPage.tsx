@@ -33,7 +33,6 @@ import {
 import { Table, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table'
 import { useSession } from '../lib/session'
 import {
-  ADMIN_SECTIONS,
   DEFAULT_ADMIN_SECTION,
   resolveAdminSection,
   useAdminSections,
@@ -1730,7 +1729,7 @@ export function AdminPage() {
   const { who } = useSession()
   const { section } = useParams<{ section?: string }>()
   const navigate = useNavigate()
-  const { sections: visibleTabs, capabilities, probing, retry } = useAdminSections()
+  const { sections: visibleTabs, probing, probeFailed, retry } = useAdminSections()
 
   if (!who?.isSuperAdmin) {
     return (
@@ -1759,41 +1758,37 @@ export function AdminPage() {
     return <Navigate to={`/admin/${fallbackSection}`} replace />
   }
 
-  if (probing && !activeEntry) {
-    return (
-      <PageSection>
-        <div className="pf-admin-page">
-          {header}
-          <Bullseye>
-            <Spinner size="lg" aria-label="Loading admin sections" />
-          </Bullseye>
-        </div>
-      </PageSection>
-    )
-  }
-
   if (!activeEntry) {
-    const requestedMeta = ADMIN_SECTIONS.find((entry) => entry.id === requested)
-    const capStatus =
-      requestedMeta?.managed && capabilities ? capabilities[requestedMeta.managed] : 'unavailable'
-    if (capStatus === 'unauthorized' || capStatus === 'unknown') {
-      const detail =
-        capStatus === 'unauthorized'
-          ? 'The gateway rejected the capability check for this section. Retry if your session just refreshed, or return to another admin section.'
-          : 'The gateway could not be reached while checking availability for this section. Retry in a moment, or return to another admin section.'
+    if (probing) {
       return (
         <PageSection>
           <div className="pf-admin-page">
             {header}
-            <Alert
-              variant="warning"
-              isInline
-              title={`Availability of ${requestedMeta?.label ?? 'this section'} could not be confirmed`}
-            >
-              <p>{detail}</p>
-              <Button variant="secondary" onClick={retry}>
-                Retry
-              </Button>
+            <Bullseye>
+              <Spinner size="lg" aria-label="Loading admin sections" />
+            </Bullseye>
+          </div>
+        </PageSection>
+      )
+    }
+    if (probeFailed) {
+      return (
+        <PageSection>
+          <div className="pf-admin-page">
+            {header}
+            <Alert variant="warning" isInline title="Unable to check admin section availability">
+              <p>
+                The gateway did not respond to capability checks. Retry or return to another admin
+                section.
+              </p>
+              <div className="pf-admin-actions">
+                <Button variant="secondary" onClick={retry}>
+                  Retry
+                </Button>
+                <Button variant="link" onClick={() => navigate(`/admin/${fallbackSection}`)}>
+                  Go to {visibleTabs[0]?.label ?? 'Users'}
+                </Button>
+              </div>
             </Alert>
           </div>
         </PageSection>
