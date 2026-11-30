@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
+import { Navigate, useNavigate, useParams } from 'react-router'
 import {
   Alert,
   Bullseye,
@@ -31,7 +32,12 @@ import {
 } from '@patternfly/react-core'
 import { Table, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table'
 import { useSession } from '../lib/session'
-import { gatewayUrl } from '../lib/gateway'
+import {
+  ADMIN_SECTIONS,
+  DEFAULT_ADMIN_SECTION,
+  resolveAdminSection,
+  useAdminSections,
+} from '../lib/adminSections'
 import { impersonateAction } from '../lib/sessionChange'
 import {
   checkSession,
@@ -74,18 +80,6 @@ import {
   updateSafetyNet,
 } from '../lib/admin'
 import '../components/admin/admin.css'
-
-const TABS = [
-  { id: 'users', label: 'Users' },
-  { id: 'user-keys', label: 'User keys' },
-  { id: 'safety-net', label: 'Safety Net' },
-  { id: 'user-quota', label: 'User quota' },
-  { id: 'model-pricing', label: 'Model pricing' },
-  { id: 'discounts', label: 'Discounts' },
-  { id: 'restrictions', label: 'Model Restrictions' },
-] as const
-
-type TabId = (typeof TABS)[number]['id']
 
 function useAdminData<T>(loader: (signal: AbortSignal) => Promise<T>) {
   const [data, setData] = useState<T | null>(null)
@@ -1731,49 +1725,12 @@ function RestrictionsTab() {
   )
 }
 
-/** Phase 6: administrator console (`/admin`). */
+/** Phase 6: administrator console (`/admin` and `/admin/:section`). */
 export function AdminPage() {
   const { who } = useSession()
-  const [tab, setTab] = useState<TabId>('users')
-  // Managed-mode sections are not served by every gateway deployment. Probe
-  // their read-only endpoints and hide only the 404s; the live standalone
-  // gateway 404s /api/v1/admin/keys, which used to render a broken tab.
-  const [managedTabs, setManagedTabs] = useState<{
-    userKeys: boolean
-    userQuota: boolean
-    modelPricing: boolean
-  } | null>(null)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    const probe = (path: string) =>
-      fetch(gatewayUrl(path), {
-        cache: 'no-store',
-        credentials: 'same-origin',
-        headers: { Accept: 'application/json' },
-        signal: controller.signal,
-      })
-        .then((res) => res.ok)
-        .catch(() => false)
-    void Promise.all([
-      probe('api/v1/admin/keys?limit=1&offset=0'),
-      probe('api/v1/management/budgets?limit=1&offset=0&search='),
-      probe('api/v1/management/prices'),
-    ]).then(([userKeys, userQuota, modelPricing]) => {
-      if (!controller.signal.aborted) setManagedTabs({ userKeys, userQuota, modelPricing })
-    })
-    return () => controller.abort()
-  }, [])
-
-  const visibleTabs = TABS.filter((entry) => {
-    if (managedTabs === null) return entry.id !== 'user-keys' && entry.id !== 'user-quota' && entry.id !== 'model-pricing'
-    if (entry.id === 'user-keys') return managedTabs.userKeys
-    if (entry.id === 'user-quota') return managedTabs.userQuota
-    if (entry.id === 'model-pricing') return managedTabs.modelPricing
-    return true
-  })
-  const active: TabId = visibleTabs.some((entry) => entry.id === tab) ? tab : 'users'
-  const activeLabel = visibleTabs.find((entry) => entry.id === active)?.label ?? 'Admin'
+  const { section } = useParams<{ section?: string }>()
+  const navigate = useNavigate()
+  const { sections: visibleTabs, capabilities, probing, retry } = useAdminSections()
 
   if (!who?.isSuperAdmin) {
     return (
@@ -1783,20 +1740,78 @@ export function AdminPage() {
     )
   }
 
+  const fallbackSection = visibleTabs[0]?.id ?? DEFAULT_ADMIN_SECTION
+  const requested = resolveAdminSection(section)
+  const activeEntry =
+    requested !== null ? visibleTabs.find((entry) => entry.id === requested) : undefined
+  const header = (
+    <header>
+      <Title headingLevel="h1" size="2xl">
+        Admin
+      </Title>
+      <p className="pf-admin-muted">
+        User access, keys, budgets, and model policy for this PriceTag deployment.
+      </p>
+    </header>
+  )
+
+  if (requested === null) {
+    return <Navigate to={`/admin/${fallbackSection}`} replace />
+  }
+
+  if (probing && !activeEntry) {
+    return (
+      <PageSection>
+        <div className="pf-admin-page">
+          {header}
+          <Bullseye>
+            <Spinner size="lg" aria-label="Loading admin sections" />
+          </Bullseye>
+        </div>
+      </PageSection>
+    )
+  }
+
+  if (!activeEntry) {
+    const requestedMeta = ADMIN_SECTIONS.find((entry) => entry.id === requested)
+    const capStatus =
+      requestedMeta?.managed && capabilities ? capabilities[requestedMeta.managed] : 'unavailable'
+    if (capStatus === 'unauthorized' || capStatus === 'unknown') {
+      const detail =
+        capStatus === 'unauthorized'
+          ? 'The gateway rejected the capability check for this section. Retry if your session just refreshed, or return to another admin section.'
+          : 'The gateway could not be reached while checking availability for this section. Retry in a moment, or return to another admin section.'
+      return (
+        <PageSection>
+          <div className="pf-admin-page">
+            {header}
+            <Alert
+              variant="warning"
+              isInline
+              title={`Availability of ${requestedMeta?.label ?? 'this section'} could not be confirmed`}
+            >
+              <p>{detail}</p>
+              <Button variant="secondary" onClick={retry}>
+                Retry
+              </Button>
+            </Alert>
+          </div>
+        </PageSection>
+      )
+    }
+    return <Navigate to={`/admin/${fallbackSection}`} replace />
+  }
+
+  const active = activeEntry.id
+  const activeLabel = activeEntry.label
+
   return (
     <PageSection>
       <div className="pf-admin-page">
-        <header>
-          <Title headingLevel="h1" size="2xl">
-            Admin
-          </Title>
-          <p className="pf-admin-muted">
-            User access, keys, budgets, and model policy for this PriceTag deployment.
-          </p>
-        </header>
+        {header}
         <Tabs
           activeKey={active}
-          onSelect={(_event, key) => setTab(String(key) as TabId)}
+          onSelect={(_event, key) => navigate(`/admin/${String(key)}`)}
           aria-label="Admin sections"
         >
           {visibleTabs.map((entry) => (

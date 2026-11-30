@@ -1,6 +1,7 @@
 import { Link, Navigate, Outlet, Route, Routes } from 'react-router'
 import { Bullseye, Button, EmptyState, EmptyStateBody, Spinner } from '@patternfly/react-core'
 import { SessionProvider, useSession } from './lib/session'
+import { AdminSectionsProvider } from './lib/AdminSectionsContext'
 import { AppShell } from './components/AppShell'
 import { LoginPage } from './pages/LoginPage'
 import { DashboardPage } from './pages/DashboardPage'
@@ -39,9 +40,11 @@ function RequireSession() {
     return <Navigate to="/login" replace />
   }
   return (
-    <AppShell>
-      <Outlet />
-    </AppShell>
+    <AdminSectionsProvider>
+      <AppShell>
+        <Outlet />
+      </AppShell>
+    </AdminSectionsProvider>
   )
 }
 
@@ -156,6 +159,14 @@ export default function App() {
           />
           <Route
             path="/admin"
+            element={
+              <RequireRole allow={(who) => who.isSuperAdmin}>
+                <AdminPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/admin/:section"
             element={
               <RequireRole allow={(who) => who.isSuperAdmin}>
                 <AdminPage />

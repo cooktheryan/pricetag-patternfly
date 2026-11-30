@@ -18,6 +18,7 @@ import {
   Modal,
   ModalFooter,
   Nav,
+  NavExpandable,
   NavItem,
   NavList,
   Page,
@@ -36,6 +37,7 @@ import { Clock } from './Clock'
 import { SettingsMenu } from './SettingsMenu'
 import { useSession } from '../lib/session'
 import { gatewayUrl } from '../lib/gateway'
+import { adminSectionFromPath, isAdminPath, useAdminSections } from '../lib/adminSections'
 
 interface NavEntry {
   to: string
@@ -43,17 +45,16 @@ interface NavEntry {
   /** Visibility predicates, mirroring the legacy server-side gating. */
   requiresAdmin?: boolean
   requiresTeam?: boolean
-  requiresSuperAdmin?: boolean
   requiresKeyService?: boolean
 }
 
 const NAV_ENTRIES: NavEntry[] = [
   // Live-UI parity: Usage (/dashboard, administrators), My team (/manager),
-  // My keys (/management), Admin (/admin, super administrators).
+  // My keys (/management). Admin (/admin/*, super administrators) is rendered
+  // below as an expandable section listing its subsections.
   { to: '/dashboard', label: 'Usage', requiresAdmin: true },
   { to: '/manager', label: 'My team', requiresTeam: true },
   { to: '/management', label: 'My keys', requiresKeyService: true },
-  { to: '/admin', label: 'Admin', requiresSuperAdmin: true },
 ]
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -63,6 +64,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate()
   const location = useLocation()
   const { who } = useSession()
+  const { sections: adminSections, ensureProbed } = useAdminSections()
+  const activeAdminSection = adminSectionFromPath(location.pathname)
+  const isAdminRoute = isAdminPath(location.pathname)
+  const [adminExpanded, setAdminExpanded] = useState(isAdminRoute)
+  const [prevAdminRoute, setPrevAdminRoute] = useState(isAdminRoute)
+  if (isAdminRoute !== prevAdminRoute) {
+    setPrevAdminRoute(isAdminRoute)
+    if (isAdminRoute) setAdminExpanded(true)
+  }
   const displayName = who?.display_name || who?.user || ''
   const initials =
     displayName
@@ -78,8 +88,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     (e) =>
       (!e.requiresAdmin || who?.isAdmin || who?.isSuperAdmin) &&
       (!e.requiresTeam || who?.isSuperAdmin || who?.isManager) &&
-      (!e.requiresKeyService || who?.keyServiceEnabled) &&
-      (!e.requiresSuperAdmin || who?.isSuperAdmin),
+      (!e.requiresKeyService || who?.keyServiceEnabled),
   )
 
   /**
@@ -161,21 +170,65 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const sidebar = (
     <PageSidebar isSidebarOpen={isSidebarOpen}>
       <PageSidebarBody>
-        <Nav>
+        <Nav
+          aria-label="Primary navigation"
+          onSelect={(_event, result) => {
+            const target =
+              typeof result.itemId === 'string' && result.itemId.startsWith('/')
+                ? result.itemId
+                : typeof result.to === 'string' && result.to.startsWith('/')
+                  ? result.to
+                  : null
+            if (target) {
+              navigate(target)
+            }
+          }}
+        >
           <NavList>
             {entries.map((entry) => (
               <NavItem
                 key={entry.to}
                 itemId={entry.to}
+                to={entry.to}
+                preventDefault
                 isActive={
                   location.pathname === entry.to ||
                   location.pathname.startsWith(`${entry.to}/`)
                 }
-                onClick={() => navigate(entry.to)}
               >
                 {entry.label}
               </NavItem>
             ))}
+            {who?.isSuperAdmin && (
+              <NavExpandable
+                title="Admin"
+                groupId="admin"
+                id="nav-admin"
+                isActive={isAdminRoute}
+                isExpanded={adminExpanded}
+                onExpand={(_event, expanded) => {
+                  setAdminExpanded(expanded)
+                  if (expanded) ensureProbed()
+                }}
+              >
+                {adminSections.map((section) => {
+                  const to = `/admin/${section.id}`
+                  const isSectionActive = activeAdminSection === section.id
+                  return (
+                    <NavItem
+                      key={to}
+                      groupId="admin"
+                      itemId={to}
+                      to={to}
+                      preventDefault
+                      isActive={isSectionActive}
+                    >
+                      {section.label}
+                    </NavItem>
+                  )
+                })}
+              </NavExpandable>
+            )}
           </NavList>
         </Nav>
       </PageSidebarBody>
