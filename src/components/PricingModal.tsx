@@ -53,15 +53,16 @@ function parsePrices(value: unknown): PriceRow[] {
  */
 export function PricingModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const [showAll, setShowAll] = useState(false)
-  const [rows, setRows] = useState<PriceRow[]>([])
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
+  const requestKey = isOpen ? (showAll ? 'all' : 'used') : ''
+  const [result, setResult] = useState<{
+    key: string
+    rows: PriceRow[]
+    error: string
+  } | null>(null)
 
   useEffect(() => {
-    if (!isOpen) return
+    if (!requestKey) return
     const controller = new AbortController()
-    setLoading(true)
-    setError('')
     fetch(gatewayUrl(`api/v1/pricing${showAll ? '?used=0' : ''}`), {
       cache: 'no-store',
       credentials: 'same-origin',
@@ -69,18 +70,26 @@ export function PricingModal({ isOpen, onClose }: { isOpen: boolean; onClose: ()
     })
       .then(async (response) => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
-        setRows(parsePrices(await response.json()))
+        const rows = parsePrices(await response.json())
+        if (!controller.signal.aborted) {
+          setResult({ key: requestKey, rows, error: '' })
+        }
       })
       .catch((reason: unknown) => {
         if (!controller.signal.aborted) {
-          setError(reason instanceof Error ? reason.message : 'Could not load model pricing.')
+          setResult({
+            key: requestKey,
+            rows: [],
+            error: reason instanceof Error ? reason.message : 'Could not load model pricing.',
+          })
         }
       })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false)
-      })
     return () => controller.abort()
-  }, [isOpen, showAll])
+  }, [requestKey, showAll])
+
+  const loading = Boolean(requestKey) && result?.key !== requestKey
+  const rows = result?.key === requestKey ? result.rows : []
+  const error = result?.key === requestKey ? result.error : ''
 
   return (
     <Modal
@@ -119,10 +128,10 @@ export function PricingModal({ isOpen, onClose }: { isOpen: boolean; onClose: ()
                   <Th>Model</Th>
                   <Th>Provider</Th>
                   <Th>Hosted</Th>
-                  <Th className="pf-pricing-num">Input</Th>
-                  <Th className="pf-pricing-num">Output</Th>
-                  <Th className="pf-pricing-num">Cache read</Th>
-                  <Th className="pf-pricing-num">Cache write</Th>
+                  <Th modifier="nowrap" className="pf-pricing-num">Input</Th>
+                  <Th modifier="nowrap" className="pf-pricing-num">Output</Th>
+                  <Th modifier="nowrap" className="pf-pricing-num">Cache read</Th>
+                  <Th modifier="nowrap" className="pf-pricing-num">Cache write</Th>
                 </Tr>
               </Thead>
               <Tbody>

@@ -10,6 +10,7 @@ import {
   PageSection,
   Title,
 } from '@patternfly/react-core'
+import KeyIcon from '@patternfly/react-icons/dist/esm/icons/key-icon'
 import { Link } from 'react-router'
 import logo from '../assets/red-hat-logo.svg'
 import { gatewayUrl } from '../lib/gateway'
@@ -92,5 +93,22 @@ export function BlockedPage() {
         </p>
       </EmptyState>
     </PublicFrame>
+  )
+}
+
+/** Rendered on `/management` when `whoami.keyServiceEnabled` is false. */
+export function KeysUnavailablePage() {
+  return (
+    <PageSection>
+      <Title headingLevel="h1" size="lg">
+        My keys
+      </Title>
+      <EmptyState titleText="API key management unavailable" icon={KeyIcon} headingLevel="h2">
+        <EmptyStateBody>
+          API key management is not enabled on this gateway. Contact your administrator if you
+          believe this is a mistake.
+        </EmptyStateBody>
+      </EmptyState>
+    </PageSection>
   )
 }

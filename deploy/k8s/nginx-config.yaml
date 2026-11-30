@@ -22,6 +22,12 @@ data:
       access_log /dev/stdout;
       sendfile on;
       server_tokens off;
+      gzip on;
+      gzip_vary on;
+      gzip_proxied any;
+      gzip_comp_level 6;
+      gzip_min_length 1024;
+      gzip_types text/plain text/css application/javascript application/json image/svg+xml;
     
       # The Route host is longer than nginx's 64-byte default map bucket.
       map_hash_bucket_size 256;
@@ -82,9 +88,12 @@ data:
           expires 1y;
         }
     
-        # SPA history fallback for every client route.
+        # SPA history fallback for every client route. Prevent stale index.html
+        # caching across rollouts without using add_header (so server security
+        # headers stay inherited).
         location / {
           try_files $uri $uri/ /index.html;
+          expires -1;
         }
     
         # Gateway JSON endpoints. These are same-origin reads/writes with the

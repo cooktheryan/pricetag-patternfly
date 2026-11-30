@@ -35,7 +35,7 @@ import CaretDownIcon from '@patternfly/react-icons/dist/esm/icons/caret-down-ico
 import { Brand } from './Brand'
 import { Clock } from './Clock'
 import { SettingsMenu } from './SettingsMenu'
-import { useSession } from '../lib/session'
+import { homePathFor, useSession } from '../lib/session'
 import { gatewayUrl } from '../lib/gateway'
 import { adminSectionFromPath, isAdminPath, useAdminSections } from '../lib/adminSections'
 
@@ -45,16 +45,29 @@ interface NavEntry {
   /** Visibility predicates, mirroring the legacy server-side gating. */
   requiresAdmin?: boolean
   requiresTeam?: boolean
-  requiresKeyService?: boolean
+  requiresSuperAdmin?: boolean
+  isActive?: (pathname: string, search: string) => boolean
 }
 
 const NAV_ENTRIES: NavEntry[] = [
-  // Live-UI parity: Usage (/dashboard, administrators), My team (/manager),
-  // My keys (/management). Admin (/admin/*, super administrators) is rendered
-  // below as an expandable section listing its subsections.
-  { to: '/dashboard', label: 'Usage', requiresAdmin: true },
+  // Full parity with the EnMaaS navigation bar: My usage, API keys, Org usage,
+  // My team, Routing, plus expandable Admin with subsections below.
+  {
+    to: '/account',
+    label: 'My usage',
+    isActive: (pathname, search) =>
+      pathname === '/account' && new URLSearchParams(search).get('tab') !== 'keys',
+  },
+  {
+    to: '/account?tab=keys',
+    label: 'API keys',
+    isActive: (pathname, search) =>
+      (pathname === '/account' && new URLSearchParams(search).get('tab') === 'keys') ||
+      pathname === '/management',
+  },
+  { to: '/dashboard', label: 'Org usage', requiresAdmin: true },
   { to: '/manager', label: 'My team', requiresTeam: true },
-  { to: '/management', label: 'My keys', requiresKeyService: true },
+  { to: '/routing', label: 'Routing', requiresSuperAdmin: true },
 ]
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -88,7 +101,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     (e) =>
       (!e.requiresAdmin || who?.isAdmin || who?.isSuperAdmin) &&
       (!e.requiresTeam || who?.isSuperAdmin || who?.isManager) &&
-      (!e.requiresKeyService || who?.keyServiceEnabled),
+      (!e.requiresSuperAdmin || who?.isSuperAdmin),
   )
 
   /**
@@ -113,7 +126,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <BarsIcon />
           </PageToggleButton>
         </MastheadToggle>
-        <MastheadBrand onClick={() => navigate('/dashboard')}>
+        <MastheadBrand onClick={() => navigate(homePathFor(who))}>
           <Brand />
         </MastheadBrand>
       </MastheadMain>
@@ -177,8 +190,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={entry.to}
                 itemId={entry.to}
                 isActive={
-                  location.pathname === entry.to ||
-                  location.pathname.startsWith(`${entry.to}/`)
+                  entry.isActive
+                    ? entry.isActive(location.pathname, location.search)
+                    : location.pathname === entry.to ||
+                      location.pathname.startsWith(`${entry.to}/`)
                 }
               >
                 <Link to={entry.to}>{entry.label}</Link>
