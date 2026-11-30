@@ -9,5 +9,9 @@
 }
 
 .pf-pricing-table table {
-  min-width: 760px;
+  min-width: 820px;
+}
+
+.pf-pricing-table th.pf-pricing-num {
+  white-space: nowrap;
 }

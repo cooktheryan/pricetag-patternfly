@@ -1,13 +1,19 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { gatewayUrl } from './gateway'
 
-/** Monthly budget state carried by /whoami (and /api/v1/me/quota). */
+/** Monthly budget state carried by /whoami (and /api/v1/me/usage/summary). */
 export interface Quota {
   enforced: boolean
   exempt: boolean
   limit_usd: number
   spent_usd: number
   month?: string
+  month_ends?: string
+  token_limit?: number
+  denials_this_month?: number
+  over_limit_models?: string[]
+  budget_source?: string
+  token_source?: string
 }
 
 /** Shape of the gateway's /whoami response. */
@@ -47,7 +53,13 @@ const SessionContext = createContext<SessionState>({
   refresh: async () => ({ status: 'unauthed', who: null }),
 })
 
-function parseQuota(value: unknown): Quota | undefined {
+export function homePathFor(who: WhoAmI | null | undefined): string {
+  if (who?.isAdmin || who?.isSuperAdmin) return '/dashboard'
+  if (who?.isManager) return '/manager'
+  return '/account'
+}
+
+export function parseQuota(value: unknown): Quota | undefined {
   if (typeof value !== 'object' || value === null) return undefined
   const q = value as Record<string, unknown>
   // A quota without numeric limits is not a quota; treating an empty object
@@ -62,12 +74,33 @@ function parseQuota(value: unknown): Quota | undefined {
   ) {
     return undefined
   }
+  const tokenLimit =
+    typeof q.token_limit === 'number' && Number.isFinite(q.token_limit) && q.token_limit >= 0
+      ? q.token_limit
+      : undefined
+  const denials =
+    typeof q.denials_this_month === 'number' &&
+    Number.isFinite(q.denials_this_month) &&
+    q.denials_this_month >= 0
+      ? q.denials_this_month
+      : undefined
+  const overLimitModels = Array.isArray(q.over_limit_models)
+    ? q.over_limit_models.filter((item): item is string => typeof item === 'string' && item !== '')
+    : undefined
   return {
     enforced: q.enforced === true,
     exempt: q.exempt === true,
     limit_usd: q.limit_usd,
     spent_usd: q.spent_usd,
-    month: typeof q.month === 'string' ? q.month : undefined,
+    month: typeof q.month === 'string' && q.month !== '' ? q.month : undefined,
+    month_ends: typeof q.month_ends === 'string' && q.month_ends !== '' ? q.month_ends : undefined,
+    token_limit: tokenLimit,
+    denials_this_month: denials,
+    over_limit_models: overLimitModels,
+    budget_source:
+      typeof q.budget_source === 'string' && q.budget_source !== '' ? q.budget_source : undefined,
+    token_source:
+      typeof q.token_source === 'string' && q.token_source !== '' ? q.token_source : undefined,
   }
 }
 
@@ -92,7 +125,10 @@ function parseWhoAmI(data: unknown): WhoAmI | null {
     display_name: typeof d.display_name === 'string' ? d.display_name : '',
     managementEnabled: d.managementEnabled === true,
     isManager: d.isManager === true,
-    scopeSize: typeof d.scopeSize === 'number' ? d.scopeSize : undefined,
+    scopeSize:
+      typeof d.scopeSize === 'number' && Number.isFinite(d.scopeSize) && d.scopeSize >= 0
+        ? d.scopeSize
+        : undefined,
     quota: parseQuota(d.quota),
   }
 }

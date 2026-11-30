@@ -184,7 +184,7 @@ function UsersTab() {
   const [detailLoading, setDetailLoading] = useState(false)
   const [viewAs, setViewAs] = useState<PartnerUser | null>(null)
 
-  const all = users.data ?? []
+  const all = useMemo(() => users.data ?? [], [users.data])
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase()
     return all.filter((user) => {

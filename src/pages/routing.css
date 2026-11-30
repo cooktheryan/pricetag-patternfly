@@ -1,0 +1,184 @@
+.pf-routing-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-t--global--spacer--lg);
+}
+
+.pf-routing-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--pf-t--global--spacer--md);
+}
+
+.pf-routing-sub {
+  margin: var(--pf-t--global--spacer--xs) 0 0;
+  color: var(--pf-t--global--text--color--subtle);
+  font-size: var(--pf-t--global--font--size--sm);
+}
+
+.pf-routing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pf-t--global--spacer--sm);
+}
+
+.pf-routing-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--pf-t--global--spacer--lg);
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .pf-routing-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pf-routing-col-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pf-t--global--spacer--sm);
+  margin-bottom: var(--pf-t--global--spacer--sm);
+}
+
+.pf-routing-col-title {
+  font-size: var(--pf-t--global--font--size--xs);
+  font-weight: var(--pf-t--global--font--weight--heading--default);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--pf-t--global--text--color--subtle);
+}
+
+.pf-routing-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-t--global--spacer--sm);
+}
+
+.pf-routing-model-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  padding: var(--pf-t--global--spacer--md);
+  border-radius: var(--pf-t--global--border--radius--medium);
+  background: var(--pf-t--global--background--color--primary--default);
+  cursor: pointer;
+  border: 1px solid var(--pf-t--global--border--color--default);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pf-routing-model-card:hover {
+  border-color: var(--pf-t--global--color--brand--default);
+}
+
+.pf-routing-model-card:focus-visible {
+  outline: 2px solid var(--pf-t--global--color--brand--default);
+  outline-offset: 2px;
+}
+
+.pf-routing-model-card.is-selected {
+  border-color: var(--pf-t--global--color--status--success--default);
+  box-shadow: 0 0 0 1px var(--pf-t--global--color--status--success--default);
+}
+
+.pf-routing-model-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pf-t--global--spacer--xs);
+}
+
+.pf-routing-model-name {
+  font-weight: var(--pf-t--global--font--weight--heading--default);
+  word-break: break-word;
+}
+
+.pf-routing-model-meta {
+  margin-top: var(--pf-t--global--spacer--xs);
+  font-size: var(--pf-t--global--font--size--xs);
+  color: var(--pf-t--global--text--color--subtle);
+  overflow-wrap: anywhere;
+}
+
+.pf-routing-pipeline-section {
+  margin-top: var(--pf-t--global--spacer--md);
+}
+
+.pf-routing-pipeline-section:first-child {
+  margin-top: 0;
+}
+
+.pf-routing-pipeline-label {
+  font-size: var(--pf-t--global--font--size--xs);
+  font-weight: var(--pf-t--global--font--weight--heading--default);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pf-t--global--text--color--subtle);
+  margin-bottom: var(--pf-t--global--spacer--xs);
+}
+
+.pf-routing-plugin-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-t--global--spacer--xs);
+}
+
+.pf-routing-plugin-item {
+  display: flex;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--sm);
+  padding: var(--pf-t--global--spacer--xs) var(--pf-t--global--spacer--sm);
+  border-radius: var(--pf-t--global--border--radius--small);
+  background: var(--pf-t--global--background--color--secondary--default);
+  font-family: var(--pf-t--global--font--family--mono);
+  font-size: var(--pf-t--global--font--size--xs);
+  overflow-wrap: anywhere;
+}
+
+.pf-routing-plugin-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--pf-t--global--color--status--success--default);
+}
+
+.pf-routing-provider-card.is-active {
+  border-color: var(--pf-t--global--color--status--success--default);
+}
+
+.pf-routing-provider-card.is-disabled {
+  border-style: dashed;
+  opacity: 0.8;
+}
+
+.pf-routing-provider-card.is-unconfigured {
+  opacity: 0.55;
+}
+
+.pf-routing-provider-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pf-t--global--spacer--xs);
+  margin-top: var(--pf-t--global--spacer--sm);
+}
+
+.pf-routing-weight-row {
+  display: flex;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--sm);
+  margin-top: var(--pf-t--global--spacer--sm);
+}
+
+.pf-routing-weight-input {
+  width: 5.5rem;
+}
