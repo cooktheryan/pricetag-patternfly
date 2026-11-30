@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useLocation, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import {
   ActionList,
   ActionListItem,
@@ -170,33 +170,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const sidebar = (
     <PageSidebar isSidebarOpen={isSidebarOpen}>
       <PageSidebarBody>
-        <Nav
-          aria-label="Primary navigation"
-          onSelect={(_event, result) => {
-            const target =
-              typeof result.itemId === 'string' && result.itemId.startsWith('/')
-                ? result.itemId
-                : typeof result.to === 'string' && result.to.startsWith('/')
-                  ? result.to
-                  : null
-            if (target) {
-              navigate(target)
-            }
-          }}
-        >
+        <Nav aria-label="Primary navigation">
           <NavList>
             {entries.map((entry) => (
               <NavItem
                 key={entry.to}
                 itemId={entry.to}
-                to={entry.to}
-                preventDefault
                 isActive={
                   location.pathname === entry.to ||
                   location.pathname.startsWith(`${entry.to}/`)
                 }
               >
-                {entry.label}
+                <Link to={entry.to}>{entry.label}</Link>
               </NavItem>
             ))}
             {who?.isSuperAdmin && (
@@ -219,11 +204,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       key={to}
                       groupId="admin"
                       itemId={to}
-                      to={to}
-                      preventDefault
                       isActive={isSectionActive}
                     >
-                      {section.label}
+                      <Link to={to}>{section.label}</Link>
                     </NavItem>
                   )
                 })}
