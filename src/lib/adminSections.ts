@@ -112,22 +112,21 @@ async function probeEndpoint(
   validate: (body: unknown) => boolean,
   signal: AbortSignal,
 ): Promise<boolean> {
-  try {
-    const res = await fetch(gatewayUrl(path), {
-      cache: 'no-store',
-      credentials: 'same-origin',
-      headers: { Accept: 'application/json' },
-      signal,
-    })
-    if (res.status !== 200 || res.redirected) return false
-    const contentType = res.headers.get('content-type') ?? ''
-    if (!contentType.includes('json')) return false
-    const body: unknown = await res.json().catch(() => null)
-    if (isRecord(body) && 'error' in body) return false
-    return validate(body)
-  } catch {
-    return false
+  const res = await fetch(gatewayUrl(path), {
+    cache: 'no-store',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  })
+  if (res.status >= 500 && res.status !== 501) {
+    throw new Error(`HTTP ${res.status}`)
   }
+  if (res.status !== 200 || res.redirected) return false
+  const contentType = res.headers.get('content-type') ?? ''
+  if (!contentType.includes('json')) return false
+  const body: unknown = await res.json().catch(() => null)
+  if (isRecord(body) && 'error' in body) return false
+  return validate(body)
 }
 
 export async function probeAdminCapabilities(signal: AbortSignal): Promise<AdminCapabilities> {
@@ -149,13 +148,17 @@ export function visibleAdminSections(capabilities: AdminCapabilities | null): Ad
 export interface AdminSectionsState {
   sections: AdminSection[]
   probing: boolean
+  probeFailed: boolean
   ensureProbed: () => void
+  retry: () => void
 }
 
 export const AdminSectionsContext = createContext<AdminSectionsState>({
   sections: visibleAdminSections(null),
   probing: false,
+  probeFailed: false,
   ensureProbed: () => undefined,
+  retry: () => undefined,
 })
 
 export function useAdminSections(): AdminSectionsState {

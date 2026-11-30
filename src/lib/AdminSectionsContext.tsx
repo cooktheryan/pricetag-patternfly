@@ -10,77 +10,82 @@ import {
 } from './adminSections'
 import type { AdminCapabilities } from './adminSections'
 
-/**
- * Probes managed admin endpoint availability lazily per super-admin session —
- * only once the user visits `/admin` or expands the Admin sidebar section — and
- * shares the result between `AppShell` and `AdminPage`.
- */
-export function AdminSectionsProvider({ children }: { children: ReactNode }) {
-  const { who } = useSession()
+function AdminSectionsInner({
+  isSuperAdmin,
+  children,
+}: {
+  isSuperAdmin: boolean
+  children: ReactNode
+}) {
   const { pathname } = useLocation()
-  const isSuperAdmin = who?.isSuperAdmin === true
-  const sessionKey = isSuperAdmin
-    ? `${who.user}\0${who.impersonating === true}\0${who.real_user}`
-    : ''
   const onAdmin = isAdminPath(pathname)
-
-  const [requestedForSession, setRequestedForSession] = useState('')
+  const [requested, setRequested] = useState(false)
   const [attempt, setAttempt] = useState(0)
-  const [resolved, setResolved] = useState<{
-    sessionKey: string
-    attempt: number
-    capabilities: AdminCapabilities
-  } | null>(null)
+  const [capabilities, setCapabilities] = useState<AdminCapabilities | null>(null)
+  const [probeFailed, setProbeFailed] = useState(false)
 
-  const shouldProbe = Boolean(sessionKey) && (onAdmin || requestedForSession === sessionKey)
-  const forAttempt =
-    resolved?.sessionKey === sessionKey && resolved.attempt === attempt ? resolved : null
-  const current = forAttempt?.capabilities ?? null
+  const shouldProbe = isSuperAdmin && (onAdmin || requested)
 
   useEffect(() => {
     if (!shouldProbe) return
     const controller = new AbortController()
     void probeAdminCapabilities(controller.signal)
-      .then((capabilities) => {
+      .then((next) => {
         if (!controller.signal.aborted) {
-          setResolved({ sessionKey, attempt, capabilities })
+          setCapabilities(next)
+          setProbeFailed(false)
         }
       })
       .catch(() => {
         if (!controller.signal.aborted) {
-          setResolved({
-            sessionKey,
-            attempt,
-            capabilities: {
-              userKeys: 'unknown',
-              userQuota: 'unknown',
-              modelPricing: 'unknown',
-            },
-          })
+          setProbeFailed(true)
         }
       })
     return () => controller.abort()
-  }, [shouldProbe, sessionKey, attempt])
+  }, [shouldProbe, attempt])
 
   const ensureProbed = useCallback(() => {
-    if (sessionKey) setRequestedForSession(sessionKey)
-  }, [sessionKey])
+    if (isSuperAdmin) setRequested(true)
+  }, [isSuperAdmin])
 
   const retry = useCallback(() => {
-    if (sessionKey) setRequestedForSession(sessionKey)
-    setAttempt((value) => value + 1)
-  }, [sessionKey])
+    if (!isSuperAdmin) return
+    setRequested(true)
+    setCapabilities(null)
+    setProbeFailed(false)
+    setAttempt((n) => n + 1)
+  }, [isSuperAdmin])
 
   const value = useMemo(
     () => ({
-      sections: visibleAdminSections(current),
-      capabilities: current,
-      probing: shouldProbe && current === null,
+      sections: visibleAdminSections(capabilities),
+      probing: shouldProbe && capabilities === null && !probeFailed,
+      probeFailed,
       ensureProbed,
       retry,
     }),
-    [current, shouldProbe, ensureProbed, retry],
+    [capabilities, shouldProbe, probeFailed, ensureProbed, retry],
   )
 
   return <AdminSectionsContext.Provider value={value}>{children}</AdminSectionsContext.Provider>
+}
+
+/**
+ * Probes managed admin endpoint availability lazily per super-admin session —
+ * only once the user visits `/admin` or expands the Admin sidebar section — and
+ * shares the result between `AppShell` and `AdminPage`. Keyed by session identity
+ * so logout or impersonation switches discard previous probe state cleanly.
+ */
+export function AdminSectionsProvider({ children }: { children: ReactNode }) {
+  const { who } = useSession()
+  const isSuperAdmin = who?.isSuperAdmin === true
+  const sessionKey = isSuperAdmin
+    ? `${who.user}\0${who.impersonating === true}\0${who.real_user}`
+    : 'non-admin'
+
+  return (
+    <AdminSectionsInner key={sessionKey} isSuperAdmin={isSuperAdmin}>
+      {children}
+    </AdminSectionsInner>
+  )
 }
